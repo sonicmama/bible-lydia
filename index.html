@@ -486,7 +486,7 @@ input[type=file]{display:none}
     </div>
 
     <div class="set-card" style="text-align:center">
-      <p style="margin:0" id="verLine">성경 읽기표 v3.6<br>사랑을 담아 만든 통독 기록장</p>
+      <p style="margin:0" id="verLine">성경 읽기표 v3.7<br>사랑을 담아 만든 통독 기록장</p>
     </div>
   </section>
 </main>
@@ -1433,6 +1433,8 @@ function tfSync(){
         const before=(S.ch[id]||[]).slice();
         const wasFull=before.length===CH[id];
         const st=new Set(before);
+        /* 정정 반영: 커플판 횟수가 커서보다 줄었으면 커서도 내림 */
+        Object.keys(seen).forEach(ks=>{ const kk=parseInt(ks,10); if((tm[kk]||0)<seen[ks]){ seen[ks]=tm[kk]||0; changed=true; } });
         const freshKs=[];
         Object.keys(tm).forEach(ks=>{
           const k=parseInt(ks,10), applied=seen[k]||0;
