@@ -486,7 +486,7 @@ input[type=file]{display:none}
     </div>
 
     <div class="set-card" style="text-align:center">
-      <p style="margin:0" id="verLine">성경 읽기표 v3.5<br>사랑을 담아 만든 통독 기록장</p>
+      <p style="margin:0" id="verLine">성경 읽기표 v3.6<br>사랑을 담아 만든 통독 기록장</p>
     </div>
   </section>
 </main>
@@ -1398,8 +1398,8 @@ document.addEventListener('click',e=>{
 loadBible();
 
 
-/* ================= Treefold 연동 =================
-   커플 앱(Treefold)에서 내가 체크한 장을 내 기록에 자동 반영.
+/* ================= Threefold 연동 =================
+   커플 앱(Threefold)에서 내가 체크한 장을 내 기록에 자동 반영.
    한 방향(커플→개인)만 흐르고, 이 앱의 기록·은혜노트는 절대 올라가지 않음 */
 const TF_ROOM='tf-ab6a8f5a0d1026ab7b53bdc0';
 const TF_ME='raya';
@@ -1421,21 +1421,29 @@ function tfSync(){
       else if(gen!==S.coupleGen){ S.coupleGen=gen; S.coupleSeen={}; }
       let changed=false; const completed=[];
       BOOKS.forEach(b=>{
-        const id=b[0], arr=(cpl[id]||[]).filter(k=>k>=1&&k<=CH[id]);
-        const seen=new Set(S.coupleSeen[id]||[]);
-        const fresh=arr.filter(k=>!seen.has(k));
-        if(arr.length) S.coupleSeen[id]=arr.slice();
-        if(fresh.length===0) return;
+        const id=b[0];
+        const raw=cpl[id]; if(!raw) return;
+        /* Threefold 회독: 장별 횟수 맵 {장:횟수} (구버전 배열도 수용) */
+        const tm={};
+        if(Array.isArray(raw)){ raw.forEach(k=>{ if(k>=1&&k<=CH[id]) tm[k]=1; }); }
+        else{ Object.keys(raw).forEach(ks=>{ const n=parseInt(ks,10); if(n>=1&&n<=CH[id]) tm[n]=parseInt(raw[ks],10)||0; }); }
+        /* 적용 커서: {장:내 판에 반영한 횟수} — 회독만큼 차례로 반영 */
+        let seen=S.coupleSeen[id]||{};
+        if(Array.isArray(seen)){ const o={}; seen.forEach(k=>{o[k]=1;}); seen=o; changed=true; }
         const before=(S.ch[id]||[]).slice();
         const wasFull=before.length===CH[id];
         const st=new Set(before);
-        let added=false;
-        fresh.forEach(k=>{ if(!st.has(k)){ st.add(k); added=true; } });
+        const freshKs=[];
+        Object.keys(tm).forEach(ks=>{
+          const k=parseInt(ks,10), applied=seen[k]||0;
+          if(tm[k]>applied && !st.has(k)){ st.add(k); seen[k]=applied+1; freshKs.push(k); }
+        });
+        S.coupleSeen[id]=seen;
+        if(freshKs.length===0) return;
         changed=true;
-        if(!added) return;
         S.ch[id]=[...st].sort((a,b)=>a-b);
         S.touch[id]=Date.now();
-        const mx=Math.max.apply(null,fresh);
+        const mx=Math.max.apply(null,freshKs);
         S.last={id:id, ch:Math.max(mx, (S.last&&S.last.id===id&&S.last.ch)||0), t:Date.now()};
         if(!wasFull && S.ch[id].length===CH[id]) completed.push({id:id, prev:before});
       });
@@ -1444,7 +1452,7 @@ function tfSync(){
         const c=completed[0];
         pendingDone={id:c.id, prev:c.prev};
         $('#doneTitle').textContent=NAME[c.id]+' '+CH[c.id]+'장까지 모두 읽으셨어요!';
-        $('#doneDesc').innerHTML='Treefold에서 함께 읽어 완주했어요.<br>1독으로 기록하면 올해 '+(S.year[c.id]+1)+'독이 됩니다.';
+        $('#doneDesc').innerHTML='Threefold에서 함께 읽어 완주했어요.<br>1독으로 기록하면 올해 '+(S.year[c.id]+1)+'독이 됩니다.';
         $('#doneModal').classList.remove('hidden');
       }
     })
