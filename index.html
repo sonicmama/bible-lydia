@@ -486,7 +486,7 @@ input[type=file]{display:none}
     </div>
 
     <div class="set-card" style="text-align:center">
-      <p style="margin:0" id="verLine">성경 읽기표 v3.3<br>사랑을 담아 만든 통독 기록장</p>
+      <p style="margin:0" id="verLine">성경 읽기표 v3.5<br>사랑을 담아 만든 통독 기록장</p>
     </div>
   </section>
 </main>
@@ -658,7 +658,7 @@ function storageWarn(){
 function freshState(){
   const total={}, year={}, base={};
   BOOKS.forEach(b=>{ total[b[0]]=0; year[b[0]]=0; base[b[0]]=0; });
-  return { ver:2, owner:PRESET_OWNER, yearLabel:(new Date().getFullYear()), total, year, base, ch:{}, touch:{}, notes:[], last:null, archive:{}, bigText:false, snapshot:null };
+  return { ver:2, owner:PRESET_OWNER, yearLabel:(new Date().getFullYear()), total, year, base, ch:{}, touch:{}, notes:[], last:null, coupleSeen:{}, archive:{}, bigText:false, snapshot:null };
 }
 /* base(시작값) 보정: 옛 버전·외부 백업처럼 base가 없는 기록은
    지금의 Total에서 지나간 해 합계를 뺀 값을 시작값으로 삼아 정합성을 이어감 */
@@ -717,6 +717,8 @@ function load(){
     if(!s.touch) s.touch={};
     if(!s.notes) s.notes=[];
     if(s.last===undefined) s.last=null;
+    if(!s.coupleSeen) s.coupleSeen={};
+    if(s.coupleGen===undefined) s.coupleGen=undefined;
     if(s.owner===undefined) s.owner=null;
     if(s.snapshot===undefined) s.snapshot=null;
     ensureBase(s);
@@ -1191,6 +1193,8 @@ $('#fileImport').addEventListener('change',e=>{
       if(!s.touch) s.touch={};
     if(!s.notes) s.notes=[];
     if(s.last===undefined) s.last=null;
+    if(!s.coupleSeen) s.coupleSeen={};
+    if(s.coupleGen===undefined) s.coupleGen=undefined;
       if(s.owner===undefined) s.owner=null;
       if(s.snapshot===undefined) s.snapshot=null;
       ensureBase(s);
@@ -1392,6 +1396,63 @@ document.addEventListener('click',e=>{
 });
 
 loadBible();
+
+
+/* ================= Treefold 연동 =================
+   커플 앱(Treefold)에서 내가 체크한 장을 내 기록에 자동 반영.
+   한 방향(커플→개인)만 흐르고, 이 앱의 기록·은혜노트는 절대 올라가지 않음 */
+const TF_ROOM='tf-ab6a8f5a0d1026ab7b53bdc0';
+const TF_ME='raya';
+let tfBusy=false;
+function tfSync(){
+  if(tfBusy) return; tfBusy=true;
+  try{
+    fetch('https://firestore.googleapis.com/v1/projects/bible-couple-64f86/databases/(default)/documents/rooms/'+TF_ROOM+'/members/'+TF_ME)
+    .then(r=>r.ok?r.json():null)
+    .then(j=>{
+      tfBusy=false;
+      if(!j||!j.fields||!j.fields.ch||!j.fields.ch.stringValue) return;
+      let cpl; try{ cpl=JSON.parse(j.fields.ch.stringValue); }catch(e){ return; }
+      if(!S.coupleSeen) S.coupleSeen={};
+      /* Threefold '새해 시작'(판 비우기) 감지: 세대가 바뀌면 커서를 비워 새 판 체크도 정상 반영 */
+      const gf=j.fields.gen;
+      const gen=gf?parseInt(gf.integerValue||gf.doubleValue||'1',10)||1:1;
+      if(S.coupleGen===undefined){ S.coupleGen=gen; }
+      else if(gen!==S.coupleGen){ S.coupleGen=gen; S.coupleSeen={}; }
+      let changed=false; const completed=[];
+      BOOKS.forEach(b=>{
+        const id=b[0], arr=(cpl[id]||[]).filter(k=>k>=1&&k<=CH[id]);
+        const seen=new Set(S.coupleSeen[id]||[]);
+        const fresh=arr.filter(k=>!seen.has(k));
+        if(arr.length) S.coupleSeen[id]=arr.slice();
+        if(fresh.length===0) return;
+        const before=(S.ch[id]||[]).slice();
+        const wasFull=before.length===CH[id];
+        const st=new Set(before);
+        let added=false;
+        fresh.forEach(k=>{ if(!st.has(k)){ st.add(k); added=true; } });
+        changed=true;
+        if(!added) return;
+        S.ch[id]=[...st].sort((a,b)=>a-b);
+        S.touch[id]=Date.now();
+        const mx=Math.max.apply(null,fresh);
+        S.last={id:id, ch:Math.max(mx, (S.last&&S.last.id===id&&S.last.ch)||0), t:Date.now()};
+        if(!wasFull && S.ch[id].length===CH[id]) completed.push({id:id, prev:before});
+      });
+      if(changed){ save(); refreshAll(); }
+      if(completed.length && !pendingDone){
+        const c=completed[0];
+        pendingDone={id:c.id, prev:c.prev};
+        $('#doneTitle').textContent=NAME[c.id]+' '+CH[c.id]+'장까지 모두 읽으셨어요!';
+        $('#doneDesc').innerHTML='Treefold에서 함께 읽어 완주했어요.<br>1독으로 기록하면 올해 '+(S.year[c.id]+1)+'독이 됩니다.';
+        $('#doneModal').classList.remove('hidden');
+      }
+    })
+    .catch(()=>{ tfBusy=false; });
+  }catch(e){ tfBusy=false; }
+}
+tfSync();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tfSync(); });
 
 /* ================= 시작 ================= */
 applyOwner();
