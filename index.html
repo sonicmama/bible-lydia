@@ -486,7 +486,7 @@ input[type=file]{display:none}
     </div>
 
     <div class="set-card" style="text-align:center">
-      <p style="margin:0" id="verLine">성경 읽기표 v3.7<br>사랑을 담아 만든 통독 기록장</p>
+      <p style="margin:0" id="verLine">성경 읽기표 v3.9<br>사랑을 담아 만든 통독 기록장</p>
     </div>
   </section>
 </main>
@@ -996,6 +996,19 @@ document.addEventListener('contextmenu',e=>{
   if(e.target.closest('.ch')) e.preventDefault();
 });
 
+/* 꽉 찼는데 아직 1독 기록 안 된 책을 찾아 확인창 */
+function offerStuckDone(src){
+  if(pendingDone) return;
+  const bk=BOOKS.find(b=>(S.ch[b[0]]||[]).length===CH[b[0]]);
+  if(!bk) return;
+  const id=bk[0];
+  const arr=(S.ch[id]||[]).slice();
+  pendingDone={id:id, prev:arr.slice(0,-1)};
+  $('#doneTitle').textContent=NAME[id]+' '+CH[id]+'장까지 모두 읽으셨어요!';
+  $('#doneDesc').innerHTML=(src==='tf'?'Threefold에서 함께 읽어 완주했어요.<br>':'')+'1독으로 기록하고 장 표시를 새로 시작할까요?<br>기록하면 올해 '+(S.year[id]+1)+'독이 됩니다.';
+  $('#doneModal').classList.remove('hidden');
+}
+
 /* 장 변경 후 처리: 완주 감지 → 1독 확인 */
 function afterChapterChange(id,prev,msg){
   if(chCount(id)===CH[id]){
@@ -1021,6 +1034,7 @@ $('#doneGo').addEventListener('click',()=>{
   $('#doneModal').classList.add('hidden');
   refreshAll();
   toast(NAME[id]+' 1독 완료 · 올해 '+S.year[id]+'독');
+  setTimeout(()=>offerStuckDone(''),600);
 });
 $('#doneCancel').addEventListener('click',()=>{
   if(pendingDone){
@@ -1447,20 +1461,27 @@ function tfSync(){
         S.touch[id]=Date.now();
         const mx=Math.max.apply(null,freshKs);
         S.last={id:id, ch:Math.max(mx, (S.last&&S.last.id===id&&S.last.ch)||0), t:Date.now()};
-        if(!wasFull && S.ch[id].length===CH[id]) completed.push({id:id, prev:before});
+        if(!wasFull && S.ch[id].length===CH[id]) completed.push({id:id, tm:tm});
+      });
+      completed.forEach(c=>{
+        const id=c.id;
+        S.year[id]++; S.ch[id]=[]; delete S.touch[id];
+        S.last={id:id, ch:CH[id], t:Date.now(), done:true};
+        /* 이번 독에 쓴 커플판 상태를 커서로 고정 → 리셋 직후 되넘어오지 않게 */
+        const sn={}; Object.keys(c.tm).forEach(k=>{ sn[k]=c.tm[k]; });
+        S.coupleSeen[id]=sn;
+        changed=true;
       });
       if(changed){ save(); refreshAll(); }
-      if(completed.length && !pendingDone){
-        const c=completed[0];
-        pendingDone={id:c.id, prev:c.prev};
-        $('#doneTitle').textContent=NAME[c.id]+' '+CH[c.id]+'장까지 모두 읽으셨어요!';
-        $('#doneDesc').innerHTML='Threefold에서 함께 읽어 완주했어요.<br>1독으로 기록하면 올해 '+(S.year[c.id]+1)+'독이 됩니다.';
-        $('#doneModal').classList.remove('hidden');
+      if(completed.length){
+        toast(completed.map(c=>NAME[c.id]).join(', ')+' 1독 완료! 올해 기록에 올렸어요');
       }
+      offerStuckDone('');
     })
     .catch(()=>{ tfBusy=false; });
   }catch(e){ tfBusy=false; }
 }
+offerStuckDone('');
 tfSync();
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tfSync(); });
 
