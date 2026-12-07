@@ -486,7 +486,7 @@ input[type=file]{display:none}
     </div>
 
     <div class="set-card" style="text-align:center">
-      <p style="margin:0" id="verLine">성경 읽기표 v3.9<br>사랑을 담아 만든 통독 기록장</p>
+      <p style="margin:0" id="verLine">성경 읽기표 v3.10<br>사랑을 담아 만든 통독 기록장</p>
     </div>
   </section>
 </main>
@@ -1421,7 +1421,7 @@ let tfBusy=false;
 function tfSync(){
   if(tfBusy) return; tfBusy=true;
   try{
-    fetch('https://firestore.googleapis.com/v1/projects/bible-couple-64f86/databases/(default)/documents/rooms/'+TF_ROOM+'/members/'+TF_ME)
+    fetch('https://firestore.googleapis.com/v1/projects/bible-couple-64f86/databases/(default)/documents/rooms/'+TF_ROOM+'/members/'+TF_ME,{cache:'no-store'})
     .then(r=>r.ok?r.json():null)
     .then(j=>{
       tfBusy=false;

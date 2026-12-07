@@ -1,6 +1,6 @@
 const PREFIX='bible-sm-';
 const LEGACY=["somyeong-bible-", "bible-universal-"];
-const CACHE=PREFIX+'v3-9';
+const CACHE=PREFIX+'v3-10';
 const ASSETS=['./index.html','./manifest.json','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS).then(()=>c.add('./bible_krv.json').catch(()=>{}))).then(()=>self.skipWaiting()));
@@ -11,6 +11,9 @@ self.addEventListener('activate',e=>{
   )).then(()=>self.clients.claim()));
 });
 self.addEventListener('fetch',e=>{
+  /* 창고(Firestore) 등 외부 주소와 GET 외 요청은 캐시하지 않음 — 항상 최신 데이터 */
+  if(e.request.method!=='GET') return;
+  if(new URL(e.request.url).origin!==self.location.origin) return;
   e.respondWith(
     caches.match(e.request,{ignoreSearch:true}).then(hit=>hit||fetch(e.request).then(res=>{
       if(e.request.method==='GET'&&res.ok){
